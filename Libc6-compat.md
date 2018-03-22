@@ -12,7 +12,7 @@ _**General Notes:**_
 
 * _A directory `/<source_root>/` will be referred to in these instructions, this is a temporary writable directory anywhere you'd like to place it_
 
-### Step 1: Install the Dependencies
+## Step 1: Install the Dependencies
 
 * RHEL (7.3, 7.4)
 
@@ -28,7 +28,7 @@ _**General Notes:**_
         sudo apt-get install -y gcc g++ tar wget make cmake bzip2 zlib1g-dev g++-multilib
 
 
-### Step 2: Build and install libc6-compat
+## Step 2: Build and install libc6-compat
 * Download source code
   ```
   cd /<source_root>/
@@ -84,7 +84,7 @@ _**General Notes:**_
 _**Note:** By default, configure installs to a prefix of "/usr/local/musl". This differs from the behavior of most configure scripts, and is chosen specifically to avoid clashing with libraries already present on the system. DO NOT set the prefix to "/usr", "/usr/local", or "/" unless you're upgrading libc on an existing musl-based system. Doing so will break your existing system when you run "make install" and it may be difficult to recover._
 
 
-### Step 3: Verify libc6-compat (Optional)
+## Step 3: Verify libc6-compat (Optional)
 
       
 * After installing, you should be able to use musl via the musl-gcc wrapper. For example:
