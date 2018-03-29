@@ -28,12 +28,14 @@ _**General Notes:**_
 * Ubuntu (16.04, 17.10, 18.04)
    ```    
    sudo apt-get update
-   sudo apt-get install -y git make 
+   sudo apt-get install -y git make golang golang-1.9 tar curl wget mercurial
+   sudo rm -v /usr/bin/go
+   sudo ln -s /usr/lib/go-1.9/bin/go /usr/bin/go
    ```
 
-* Install Go (For SLES/UBUNTU) - Instructions for building Go can be found [here](https://github.com/linux-on-ibm-z/docs/wiki/Building-Go).
- 
-* Install glide as root
+#### Install Go 1.9.2 (For SLES only) - Instructions for building Go can be found [here](https://github.com/linux-on-ibm-z/docs/wiki/Building-Go).
+
+#### Install glide as root
    ```
    wget https://github.com/Masterminds/glide/releases/download/v0.13.1/glide-v0.13.1-linux-s390x.tar.gz
    sudo tar -vxz -f glide-v0.13.1-linux-s390x.tar.gz -C /usr/local/bin --strip=1
@@ -77,70 +79,38 @@ Use the catalog chart to deploy the k8s-prometheus-adapter into your cluster.
 		
 * Prerequisites 
 
-     * Helm -- Instructions for install Helm can be found [here](https://github.com/linux-on-ibm-z/docs/wiki/Building-Helm). Ensure that Step 4: Tiller Installation (In-Cluster Installation) is followed to install Helm inside kubernetes cluster .
+    * 
 
 * Create k8s-prometheus-adapter docker image for s390x
 
-     * Make changes to `$GOPATH/src/github.com/kubernetes-incubator/service-catalog/Makefile`
-     ```diff
-     @@ -323,7 +326,6 @@ define build-and-tag # (service, image, mutable_image, prefix)
-     # -i.bak is required for cross-platform compat: https://stackoverflow.com/questions/5694228/sed-in-place-flag-that-works-both-on-mac-
-     sed -i.bak "s|BASEIMAGE|$(BASEIMAGE)|g" $(tmp_build_path)/Dockerfile
-     rm $(tmp_build_path)/Dockerfile.bak
-     -docker run --rm --privileged multiarch/qemu-user-static:register --reset
-     docker build -t $(2) $(tmp_build_path)
-     docker tag $(2) $(3)
-     rm -rf $(tmp_build_path)
-     ```
-        
-     * Build k8s-prometheus-adapter docker image for s390x
-     ```bash
-     cd $GOPATH/src/github.com/kubernetes-incubator/service-catalog
-     make images ARCH=s390x
-     ```
-     _**Note:** `make images ARCH=s390x` will create `service-catalog-s390x:canary` and `user-broker-s390x:canary` docker images._
+	* Make changes to `$GOPATH/src/github.com/directxman12/k8s-prometheus-adapter/Makefile`
+	
+	```
+	diff --git a/Makefile b/Makefile
+	index c0039a6..17dd8ff 100644
+	--- a/Makefile
+	+++ b/Makefile
+	@@ -35,7 +35,7 @@ docker-build: vendor
+			cp deploy/Dockerfile $(TEMP_DIR)
+			cd $(TEMP_DIR) && sed -i "s|BASEIMAGE|$(BASEIMAGE)|g" Dockerfile
+
+	-       docker run -it -v $(TEMP_DIR):/build -v $(shell pwd):/go/src/github.com/directxman12/k8s-prometheus-adapter -e GOARCH=$(ARCH) golang:1.8 /bin/bash -c "\
+	+       docker run -it -v $(TEMP_DIR):/build -v $(shell pwd):/go/src/github.com/directxman12/k8s-prometheus-adapter -e GOARCH=$(ARCH) s390x/golang:1.9 /bin/bash -c "\
+					CGO_ENABLED=0 go build -a -tags netgo -o /build/adapter github.com/directxman12/k8s-prometheus-adapter/cmd/adapter"
+
+			docker build -t $(REGISTRY)/$(IMAGE)-$(ARCH):$(VERSION) $(TEMP_DIR)
+	```
+
+	* Build k8s-prometheus-adapter docker image for s390x
+	
+	```bash
+	cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter
+	make docker-build ARCH=s390x
+	```
+	_**Note:** `make docker-build ARCH=s390x` will create `directxman12/k8s-prometheus-adapter-s390x:latest` which should be tagged `directxman12/k8s-prometheus-adapter:latest`._
  
 * Install k8s-prometheus-adapter
 
-     * Make changes to `$GOPATH/src/github.com/kubernetes-incubator/service-catalog/charts/catalog/templates/apiserver-deployment.yaml`
-	 
-     ```diff
-     @@ -92,7 +92,7 @@ spec:
-     timeoutSeconds: 2
-     {{- if and (eq .Values.apiserver.storage.type "etcd") .Values.apiserver.storage.etcd.useEmbedded }}
-      -name: etcd
-     -image: quay.io/coreos/etcd:latest
-     +image: gcr.io/google_containers/etcd-s390x:3.0.17
-     imagePullPolicy: Always
-     resources:
-     requests:
-     ```
-    
-     * Make changes to `$GOPATH/src/github.com/kubernetes-incubator/service-catalog/charts/catalog/values.yaml`
-
-     ```diff
-     @@ -1,9 +1,11 @@
-     # Default values for Service Catalog
-     # service-catalog image to use
-     -image: quay.io/kubernetes-service-catalog/service-catalog:v0.1.5
-     +image: service-catalog-s390x:canary
-     # imagePullPolicy for the service-catalog; valid values are "IfNotPresent",
-     # "Never", and "Always"
-     -imagePullPolicy: Always
-     +imagePullPolicy: Never
-     # determines whether the API server should be registered with the kube-aggregator
-     useAggregator: true
-     ## If true, create & use RBAC resources
-
-     ```
-     * Install service-catalog using Helm
-     ```
-     cd $GOPATH/src/github.com/kubernetes-incubator/service-catalog
-     helm install charts/catalog \
-     --name catalog --namespace catalog
-     ```
-
-     _**Note:** The helm chart will launch service-catalog controller-manager and an etcd server in the same pod as the service-catalog API server._
 	
 ## References: 
 https://github.com/DirectXMan12/k8s-prometheus-adapter
