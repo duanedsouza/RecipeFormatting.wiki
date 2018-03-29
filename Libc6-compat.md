@@ -5,7 +5,7 @@ The instructions provided below specify the steps to build [libc6-compat](https:
 
 * RHEL (7.3, 7.4)
 * SLES (12 SP2, 12 SP3)
-* Ubuntu (16.04 , 17.10, 18.04)
+* Ubuntu (16.04, 17.10, 18.04)
 
 _**General Notes:**_  
 * _When following the steps below please use a standard permission user unless otherwise specified_
