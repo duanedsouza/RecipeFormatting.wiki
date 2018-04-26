@@ -1,4 +1,5 @@
 
+
 # Building k8s-prometheus-adapter
 
 The instructions provided below specify the steps to build [k8s-prometheus-adapter](https://github.com/DirectXMan12/k8s-prometheus-adapter) version 0.2.0 on Linux on IBM Z for the following distributions::
@@ -25,6 +26,8 @@ _**General Notes:**_
    ```
    sudo zypper install -y tar wget gcc git make curl mercurial python-devel
    ```
+   Install Go 1.9.2 (For SLES only) - Instructions for building Go can be found [here](https://github.com/linux-on-ibm-z/docs/wiki/Building-Go).   
+
 * Ubuntu (16.04, 17.10, 18.04)
    ```    
    sudo apt-get update
@@ -33,9 +36,7 @@ _**General Notes:**_
    sudo ln -s /usr/lib/go-1.9/bin/go /usr/bin/go
    ```
 
-#### Install Go 1.9.2 (For SLES only) - Instructions for building Go can be found [here](https://github.com/linux-on-ibm-z/docs/wiki/Building-Go).
-
-#### Install glide as root
+* Install glide as root
    ```
    wget https://github.com/Masterminds/glide/releases/download/v0.13.1/glide-v0.13.1-linux-s390x.tar.gz
    sudo tar -vxz -f glide-v0.13.1-linux-s390x.tar.gz -C /usr/local/bin --strip=1
