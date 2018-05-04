@@ -172,7 +172,7 @@ index 848d4ec..0f7f27d 100644
 cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter/deploy
 kubectl create -f manifests/
 ```
-
+_**Note:** The custom metrics adapter will launch the custom-metrics-apiserver pod._
 	
 ## References: 
 * https://github.com/DirectXMan12/k8s-prometheus-adapter
