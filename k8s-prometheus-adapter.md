@@ -26,7 +26,7 @@ _**General Notes:**_
    ```
    sudo zypper install -y tar wget gcc git make curl mercurial python-devel
    ```
-   Install Go 1.9.2 (For SLES only) - Instructions for building Go can be found [here](https://github.com/linux-on-ibm-z/docs/wiki/Building-Go).   
+   Install Go (For SLES only) - Instructions for building Go can be found [here](https://github.com/linux-on-ibm-z/docs/wiki/Building-Go).   
    
 * Ubuntu (16.04, 18.04)
    ```    
@@ -87,92 +87,95 @@ _**General Notes:**_
 
 * Create k8s-prometheus-adapter docker image for s390x
 
-  * Build and checkout k8s-prometheus-adapter master branch before proceeding.
+  * Build and checkout k8s-prometheus-adapter commit `83a7dd5` before proceeding as the deploy/manifests files have been pushed into the repository much after v0.2.0 was released.
+  ```
+  cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter
+  git checkout 83a7dd5
+  ```
 
   * Make changes to `$GOPATH/src/github.com/directxman12/k8s-prometheus-adapter/Makefile`
     
-```
-diff --git a/Makefile b/Makefile
-index 8fd7d3c..2cd1b5d 100644
---- a/Makefile
-+++ b/Makefile
-@@ -35,7 +35,7 @@ docker-build: vendor
-        cp deploy/Dockerfile $(TEMP_DIR)
-        cd $(TEMP_DIR) && sed -i "s|BASEIMAGE|$(BASEIMAGE)|g" Dockerfile
+  ```
+  diff --git a/Makefile b/Makefile
+  index 8fd7d3c..2cd1b5d 100644
+  --- a/Makefile
+  +++ b/Makefile
+  @@ -35,7 +35,7 @@ docker-build: vendor
+          cp deploy/Dockerfile $(TEMP_DIR)
+          cd $(TEMP_DIR) && sed -i "s|BASEIMAGE|$(BASEIMAGE)|g" Dockerfile
 
--       docker run -it -v $(TEMP_DIR):/build -v $(shell pwd):/go/src/github.com/directxman12/k8s-prometheus-adapter -e GOARCH=$(ARCH) golang:1.8 /bin/bash -c "\
-+       docker run -it -v $(TEMP_DIR):/build -v $(shell pwd):/go/src/github.com/directxman12/k8s-prometheus-adapter -e GOARCH=$(ARCH) s390x/golang:1.8 /bin/bash -c "\
-                CGO_ENABLED=0 go build -a -tags netgo -o /build/adapter github.com/directxman12/k8s-prometheus-adapter/cmd/adapter"
+  -       docker run -it -v $(TEMP_DIR):/build -v $(shell pwd):/go/src/github.com/directxman12/k8s-prometheus-adapter -e GOARCH=$(ARCH) golang:1.8 /bin/bash -c "\
+  +       docker run -it -v $(TEMP_DIR):/build -v $(shell pwd):/go/src/github.com/directxman12/k8s-prometheus-adapter -e GOARCH=$(ARCH) s390x/golang:1.8 /bin/bash -c "\
+                  CGO_ENABLED=0 go build -a -tags netgo -o /build/adapter github.com/directxman12/k8s-prometheus-adapter/cmd/adapter"
 
-        docker build -t $(REGISTRY)/$(IMAGE)-$(ARCH):$(VERSION) $(TEMP_DIR)
-```
+          docker build -t $(REGISTRY)/$(IMAGE)-$(ARCH):$(VERSION) $(TEMP_DIR)
+  ```
 
   * Build k8s-prometheus-adapter docker image for s390x
 	
-```bash
-cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter
-make docker-build ARCH=s390x
-```
-  _**Note:** `make docker-build ARCH=s390x` will create `directxman12/k8s-prometheus-adapter-s390x:latest` which should be tagged `directxman12/k8s-prometheus-adapter:master`._
-
+  ```bash
+  cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter
+  make docker-build ARCH=s390x
+  ```
+  _**Note:** `make docker-build ARCH=s390x` will create `directxman12/k8s-prometheus-adapter-s390x:latest` which should be tagged `directxman12/k8s-prometheus-adapter:83a7dd5`. The image is tagged 83a7dd5 because it fails with a imagePullError issue with tag latest as it always tries to download from the repository instead of checking locally for the image._
+ 
 
 * Create namespace custom-metrics to ensure the namespace we choose to install the custom metrics adapter in.
 
-```
-kubectl create namespace custom-metrics
-```
+  ```
+  kubectl create namespace custom-metrics
+  ```
 
 
 * Create a secret called cm-adapter-serving-certs with two values: serving.crt and serving.key
 
-```
-cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter
-export PURPOSE=serving
-openssl req -x509 -sha256 -new -nodes -days 365 -newkey rsa:2048 -keyout ${PURPOSE}-ca.key -out ${PURPOSE}-ca.crt -subj "/CN=ca"
-echo '{"signing":{"default":{"expiry":"43800h","usages":["signing","key encipherment","'${PURPOSE}'"]}}}' > "${PURPOSE}-ca-config.json"
-kubectl -n custom-metrics create secret tls cm-adapter-serving-certs --cert=./serving-ca.crt --key=./serving-ca.key
-```
+  ```
+  cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter
+  export PURPOSE=serving
+  openssl req -x509 -sha256 -new -nodes -days 365 -newkey rsa:2048 -keyout ${PURPOSE}-ca.key -out ${PURPOSE}-ca.crt -subj "/CN=ca"
+  echo '{"signing":{"default":{"expiry":"43800h","usages":["signing","key encipherment","'${PURPOSE}'"]}}}' > "${PURPOSE}-ca-config.json"
+  kubectl -n custom-metrics create secret tls cm-adapter-serving-certs --cert=./serving-ca.crt --key=./serving-ca.key
+  ```
 
 
 * Make changes to `$GOPATH/src/github.com/directxman12/k8s-prometheus-adapter/deploy/manifests/custom-metrics-apiserver-deployment.yaml`, to point to your prometheus server and k8s-prometheus-adapter docker image.
 
-```
-diff --git a/deploy/manifests/custom-metrics-apiserver-deployment.yaml b/deploy/manifests/custom-metrics-apiserver-deployment.yaml
-index 848d4ec..0f7f27d 100644
---- a/deploy/manifests/custom-metrics-apiserver-deployment.yaml
-+++ b/deploy/manifests/custom-metrics-apiserver-deployment.yaml
-@@ -19,14 +19,13 @@ spec:
-       serviceAccountName: custom-metrics-apiserver
-       containers:
-       - name: custom-metrics-apiserver
--        image: directxman12/k8s-prometheus-adapter
-+        image: directxman12/k8s-prometheus-adapter:master
-         args:
--        - /adapter
-         - --secure-port=6443
--        - --tls-cert-file=/var/run/serving-cert/serving.crt
--        - --tls-private-key-file=/var/run/serving-cert/serving.key
-+        - --tls-cert-file=/var/run/serving-cert/tls.crt
-+        - --tls-private-key-file=/var/run/serving-cert/tls.key
-         - --logtostderr=true
--        - --prometheus-url=http://prometheus.prom.svc:9090/
-+        - --prometheus-url=http://localhost:9090/
-         - --metrics-relist-interval=30s
-         - --rate-interval=5m
-         - --v=10
-```   
+  ```
+  diff --git a/deploy/manifests/custom-metrics-apiserver-deployment.yaml b/deploy/manifests/custom-metrics-apiserver-  deployment.yaml
+  index 848d4ec..0f7f27d 100644
+  --- a/deploy/manifests/custom-metrics-apiserver-deployment.yaml
+  +++ b/deploy/manifests/custom-metrics-apiserver-deployment.yaml
+  @@ -19,14 +19,13 @@ spec:
+         serviceAccountName: custom-metrics-apiserver
+         containers:
+         - name: custom-metrics-apiserver
+  -        image: directxman12/k8s-prometheus-adapter
+  +        image: directxman12/k8s-prometheus-adapter:83a7dd5
+           args:
+  -        - /adapter
+           - --secure-port=6443
+  -        - --tls-cert-file=/var/run/serving-cert/serving.crt
+  -        - --tls-private-key-file=/var/run/serving-cert/serving.key
+  +        - --tls-cert-file=/var/run/serving-cert/tls.crt
+  +        - --tls-private-key-file=/var/run/serving-cert/tls.key
+           - --logtostderr=true
+  -        - --prometheus-url=http://prometheus.prom.svc:9090/
+  +        - --prometheus-url=http://localhost:9090/
+           - --metrics-relist-interval=30s
+           - --rate-interval=5m
+           - --v=10
+  ```   
   _**Notes:**_  
   _1. The `--tls-private-key-file` and `--tls-cert-file` values are obtained from the values stored in secret `cm-adapter-serving-certs`. Execute `kubectl describe -n custom-metrics secret cm-adapter-serving-certs` to view the data._  
-  _2. The `--prometheus-url` is set to the server and port prometheus server has been started on._   
-  _3. The image is tagged master due to an issue with tag latest is it always tries to download from the repository instead of checking locally._    
+  _2. The `--prometheus-url` is set to the server and port prometheus server has been started on._       
        
        
 * Deploy k8s-prometheus-adapter
-```
-cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter/deploy
-kubectl create -f manifests/
-```
-_**Note:** The custom metrics adapter will launch the custom-metrics-apiserver pod._
+  ```
+  cd $GOPATH/src/github.com/directxman12/k8s-prometheus-adapter/deploy
+  kubectl create -f manifests/
+  ```
+  _**Note:** The custom metrics adapter will launch the custom-metrics-apiserver pod._
 	
 ## References: 
 * https://github.com/DirectXMan12/k8s-prometheus-adapter
